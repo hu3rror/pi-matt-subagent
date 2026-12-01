@@ -814,10 +814,11 @@ export default function (pi: ExtensionAPI) {
     return box;
   });
 
+  type BlockedKind = "permission" | "question" | "auth";
   type SubagentsUi = {
     hasUI: boolean;
     ui: {
-      select(title: string, options: string[]): Promise<string | undefined>;
+      select(title: string, options: string[], opts?: { blockedKind?: BlockedKind }): Promise<string | undefined>;
       confirm(title: string, message: string): Promise<boolean>;
       input(title: string, placeholder?: string): Promise<string | undefined>;
       notify(message: string, type?: "info" | "warning" | "error"): void;
@@ -907,12 +908,13 @@ export default function (pi: ExtensionAPI) {
     ctx: SubagentsUi,
     title: string,
     eligible: RunEntry[],
+    blockedKind?: BlockedKind,
   ): Promise<string | undefined> => {
     if (eligible.length === 0) {
       ctx.ui.notify("Nothing eligible for that action right now.", "info");
       return undefined;
     }
-    const choice = await ctx.ui.select(title, eligible.map(runLabel));
+    const choice = await ctx.ui.select(title, eligible.map(runLabel), blockedKind ? { blockedKind } : undefined);
     if (!choice) return undefined;
     return choice.split(" · ")[0];
   };
@@ -1078,6 +1080,9 @@ export default function (pi: ExtensionAPI) {
         ctx,
         "Stop which run?",
         subagentRuns.snapshot().filter(isKillable),
+        // Stopping a run approves an action, so the terminal reports a
+        // permission wait, not the question default select() implies.
+        "permission",
       );
       if (id) await killRun(id, ctx);
       return;
