@@ -4,6 +4,24 @@ One section per release, newest first. After an update, pi shows the entries new
 the version you last ran, at your next fresh launch (it reads this file through
 `pi.changelogPath` / `CHANGELOG.md`). v0.1.0, v0.1.1 and v0.3.0 have no notes.
 
+## [0.14.5] - 2026-12-01
+
+### Highlights
+
+Dependencies move to pi 1.7.0, and the `/subagents` stop picker now reports a permission wait. Terminals with program status show `Stop which run?` as an approval request instead of a question. The two breaking changes in pi 1.6.1–1.7.0 — the split cache-miss notice settings and the removed install telemetry — do not apply here.
+
+### Features
+
+- **Permission kind for the stop picker.** `SubagentsUi.ui.select` accepts an optional `{ blockedKind }` and `pickRun` forwards it; `/subagents` → `Stop run…` passes `"permission"`. Terminals that support program status (OSC 7501, or `PI_PROGRAM_STATUS=1`) show it as a permission wait. The other dialogs keep pi's defaults: `confirm()` reports a permission, `select()` and `input()` report a question.
+
+### Docs & Chore
+
+- pi packages synced to 1.7.0 (`pi-ai`, `pi-agent-core`, `pi-coding-agent`, `pi-tui`). Import surface, typecheck and tests unchanged: no subpath or `dist/` imports, no ported retry or overflow tables.
+
+### Full Changelog
+
+https://github.com/hu3rror/pi-matt-subagent/compare/v0.14.4...v0.14.5
+
 ## [0.14.4] - 2026-11-21
 
 ### Highlights
