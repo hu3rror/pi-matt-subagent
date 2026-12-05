@@ -10,7 +10,7 @@
  * through the same seam the research runner uses for its child sessions.
  */
 
-import type { Message } from "@earendil-works/pi-ai";
+import type { Message, Usage } from "@earendil-works/pi-ai";
 import { emptyUsage, type AgentSource, type UsageStats } from "./lib.ts";
 
 /** One blocking subagent run's accumulated outcome (single / chain step / parallel task). */
@@ -134,6 +134,29 @@ export function createResultAccumulator(opts: {
       return result;
     },
   };
+}
+
+/**
+ * One child assistant message's billable usage — the unit `pi.appendUsage`
+ * takes: the child's own `provider`/`model` (what billed, not the dispatch
+ * pin) and the uncollapsed `Usage`.
+ */
+export interface UsagePart {
+  provider: string;
+  model: string;
+  usage: Usage;
+}
+
+/** A run's billable usage parts, in message order: the assistant messages that carry `provider`, `model` and `usage`. */
+export function usageParts(messages: Message[]): UsagePart[] {
+  const parts: UsagePart[] = [];
+  for (const message of messages) {
+    if (message.role !== "assistant") continue;
+    const { provider, model, usage } = message;
+    if (!provider || !model || !usage) continue;
+    parts.push({ provider, model, usage });
+  }
+  return parts;
 }
 
 /** The minimal process surface the kill path needs (structural; real spawn passes a ChildProcess). */

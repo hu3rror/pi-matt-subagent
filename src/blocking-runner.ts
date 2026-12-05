@@ -26,7 +26,7 @@ import {
   type RunRegistry,
   type SubagentRunError,
 } from "./lib.ts";
-import type { SingleResult } from "./blocking-protocol.ts";
+import { usageParts, type SingleResult, type UsagePart } from "./blocking-protocol.ts";
 
 export type { SingleResult } from "./blocking-protocol.ts";
 
@@ -149,10 +149,16 @@ export async function runBlockingPlan(opts: {
   signal?: AbortSignal;
   now?: () => number;
   onToolUpdate?: (text: string, details: SubagentDetails) => void;
+  /**
+   * Fired once per settled run (success, tool error or abort) with the run's
+   * billable usage parts, the parent session's accounting seam (ADR 0028).
+   * Must not throw: a caller that reports usage never fails a settled run.
+   */
+  onRunUsage?: (parts: UsagePart[], agent: string) => void;
 }): Promise<BlockingPlanResult> {
   const limits = { ...DEFAULT_LIMITS, ...opts.limits };
   const now = opts.now ?? Date.now;
-  const { plan, runner, registry, agents, signal } = opts;
+  const { plan, runner, registry, agents, signal, onRunUsage } = opts;
 
   const sourceOf = (name: string): AgentSource => resolveRole(agents, name)?.source ?? "unknown";
   const makeDetails = (results: SingleResult[]): SubagentDetails => ({ mode: plan.mode, results });
@@ -181,10 +187,12 @@ export async function runBlockingPlan(opts: {
       opts.preRegisteredId ??
       registry.register({ role, source: sourceOf(role), channel: "blocking", status: "running", startedAt: now() });
     if (opts.preRegisteredId) registry.update(runId, { status: "running" });
+    let latest: SingleResult | undefined;
     try {
       const result = await runner.runTask(task, {
         signal,
         onProgress: (partial) => {
+          latest = partial;
           const out = lastAssistantText(partial.messages);
           // The abort sweep may have terminalized this run while the worker
           // was still streaming progress; drop the update like the terminal
@@ -220,10 +228,12 @@ export async function runBlockingPlan(opts: {
           requestedThinking: result.requestedThinking,
         });
       }
+      onRunUsage?.(usageParts(result.messages), role);
       return result;
     } catch (err) {
       const r = registry.get(runId);
       if (r && isActiveRunStatus(r.status)) registry.update(runId, { status: "aborted" });
+      onRunUsage?.(usageParts(latest?.messages ?? []), role);
       throw err;
     }
   };

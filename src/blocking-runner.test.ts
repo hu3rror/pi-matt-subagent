@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import type { Message } from "@earendil-works/pi-ai";
 import { createRunRegistry, isActiveRunStatus, type AgentConfig } from "./lib.ts";
 import { runBlockingPlan, firstInvalidPlanThinkingLevel, truncateParallelOutput, type RunnerSeam, type SingleResult } from "./blocking-runner.ts";
+import type { UsagePart } from "./blocking-protocol.ts";
 
 const noAgents: AgentConfig[] = [];
 
@@ -39,6 +40,29 @@ function failedResult(agent: string, stderr = "boom", stopReason = "error"): Sin
   };
 }
 
+function recordingReporter() {
+  const reported: Array<{ agent: string; models: string[] }> = [];
+  const onRunUsage = (parts: UsagePart[], agent: string) => {
+    reported.push({ agent, models: parts.map((p) => `${p.provider}/${p.model}`) });
+  };
+  return { reported, onRunUsage };
+}
+
+function billableResult(agent: string, text: string): SingleResult {
+  return {
+    ...okResult(agent, text),
+    messages: [
+      {
+        role: "assistant",
+        content: [{ type: "text", text }],
+        provider: "openai",
+        model: "gpt-x",
+        usage: { input: 7, output: 3, cost: { total: 0.25 } },
+      } as unknown as Message,
+    ],
+  };
+}
+
 test("single mode runs one task, settles the run succeeded, and returns the final output", async () => {
   const registry = createRunRegistry();
   const runner: RunnerSeam = {
@@ -56,6 +80,71 @@ test("single mode runs one task, settles the run succeeded, and returns the fina
   assert.equal(run.channel, "blocking");
   assert.equal(run.status, "succeeded");
   assert.equal(run.lastOutput, "hello", "the terminal patch overwrites lastOutput with the final output");
+});
+
+test("each stopped run reports its billable usage to onRunUsage, with the agent name", async () => {
+  const { reported, onRunUsage } = recordingReporter();
+  const registry = createRunRegistry();
+  const runner: RunnerSeam = {
+    async runTask(_t, opts) {
+      opts.onProgress(billableResult("r1", "progress"));
+      return billableResult("r1", "done");
+    },
+  };
+  await runBlockingPlan({
+    plan: { mode: "single", agent: "r1", task: "t" },
+    runner,
+    registry,
+    agents: noAgents,
+    onRunUsage,
+  });
+  assert.deepEqual(reported, [{ agent: "r1", models: ["openai/gpt-x"] }], "one report per run, not per progress event");
+});
+
+test("a run that throws still reports the usage it already billed", async () => {
+  const { reported, onRunUsage } = recordingReporter();
+  const registry = createRunRegistry();
+  const runner: RunnerSeam = {
+    async runTask(_t, opts) {
+      opts.onProgress(billableResult("r1", "partial"));
+      throw new Error("Subagent was aborted");
+    },
+  };
+  await assert.rejects(
+    () =>
+      runBlockingPlan({
+        plan: { mode: "single", agent: "r1", task: "t" },
+        runner,
+        registry,
+        agents: noAgents,
+        onRunUsage,
+      }),
+    /aborted/,
+  );
+  assert.deepEqual(reported, [{ agent: "r1", models: ["openai/gpt-x"] }]);
+});
+
+test("every parallel task reports its own usage", async () => {
+  const { reported, onRunUsage } = recordingReporter();
+  const runner: RunnerSeam = {
+    async runTask(task) {
+      return billableResult(task.agentName, "done");
+    },
+  };
+  await runBlockingPlan({
+    plan: {
+      mode: "parallel",
+      tasks: [
+        { agent: "r1", task: "a" },
+        { agent: "r2", task: "b" },
+      ],
+    },
+    runner,
+    registry: createRunRegistry(),
+    agents: noAgents,
+    onRunUsage,
+  });
+  assert.deepEqual(reported.map((r) => r.agent).sort(), ["r1", "r2"]);
 });
 
 test("single mode reports progress through onToolUpdate without a trailing final event", async () => {

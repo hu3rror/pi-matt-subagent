@@ -1363,6 +1363,13 @@ export default function (pi: ExtensionAPI) {
           onToolUpdate: (text, details) => {
             onUpdate?.({ content: [{ type: "text", text }], details });
           },
+          onRunUsage: (parts, agent) => {
+            try {
+              for (const part of parts) pi.appendUsage({ kind: "subagent", ...part, note: agent });
+            } catch {
+              /* ADR 0028: accounting must never turn a settled run into a tool error */
+            }
+          },
         });
       } catch (err) {
         const text = toolErrorMessage(err);

@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { createResultAccumulator, escalateKill, type SingleResult } from "./blocking-protocol.ts";
+import { createResultAccumulator, escalateKill, usageParts, type SingleResult } from "./blocking-protocol.ts";
 
 function assistantEvent(text: string, overrides: Record<string, unknown> = {}) {
   return {
@@ -103,6 +103,30 @@ test("accumulator pre-sets the dispatch model and thinking level, and message mo
   const r = acc.finish();
   assert.equal(r.model, "sensenova/deepseek-flash", "the dispatch pin wins over the child's reported model");
   assert.equal(r.thinkingLevel, "medium", "the adapter's resolved thinking level rides the result");
+});
+
+test("usageParts keeps one billable record per assistant message, in message order", () => {
+  const acc = createResultAccumulator({ agent: "a", agentSource: "embedded", task: "t" });
+  const billable = (text: string, usage: Record<string, unknown>) =>
+    JSON.stringify(assistantEvent(text, { provider: "openai", model: "gpt-x", usage })) + "\n";
+  acc.onStdout(billable("a", { input: 10, output: 20, cost: { total: 0.5 } }));
+  acc.onStdout(JSON.stringify({ type: "tool_result_end", message: { role: "tool", content: [] } }) + "\n");
+  acc.onStdout(billable("b", { input: 1, output: 2, cost: { total: 0.1 } }));
+  const parts = usageParts(acc.finish().messages);
+  assert.deepEqual(
+    parts.map((r) => `${r.provider}/${r.model}`),
+    ["openai/gpt-x", "openai/gpt-x"],
+    "the tool message is not billable, assistant messages keep their order",
+  );
+  assert.equal(parts[0].usage.input, 10, "the raw usage rides through uncollapsed");
+  assert.equal(parts[0].usage.cost.total, 0.5);
+});
+
+test("usageParts skips assistant messages without usage or without a provider", () => {
+  const acc = createResultAccumulator({ agent: "a", agentSource: "embedded", task: "t" });
+  acc.onStdout(JSON.stringify(assistantEvent("no provider", { model: "gpt-x", usage: { input: 1, output: 1 } })) + "\n");
+  acc.onStdout(JSON.stringify(assistantEvent("no usage", { provider: "openai", model: "gpt-x" })) + "\n");
+  assert.deepEqual(usageParts(acc.finish().messages), []);
 });
 
 test("accumulator leaves thinkingLevel undefined when the run never pinned a level", () => {

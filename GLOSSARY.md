@@ -93,6 +93,10 @@ _Avoid_: 思考强度, reasoning effort, thinking intensity
 用量行 `$` 段的计价来源：供应商实报的账单成本（pi `Usage.cost.totalFromProvider === true`，目前仅 OpenRouter 返回）与按目录费率算出的估价（缺省）。blocking 运行沿用 pi 的合并规则——每一段用量都实报，合计才算实报；估价在行上以 `~` 前缀标出（`~$0.0012`），实报无标记。research 运行不带用量，无此段。
 _Avoid_: 精确成本, 真实账单, pricing
 
+**parent session accounting（父会话计量）**:
+把子代理开销记进父会话账本。blocking 的每个 run 在终止时（成功、tool error、abort）把该 run 各条 assistant 消息自带的 `provider`/`model`/`usage` 经 `pi.appendUsage` 记为一条父会话用量条目（`kind: "subagent"`，`note` 是角色名），于是父会话 footer 成本、`/session` 统计与 per-model 分解都含子代理开销；条目不进转录、不参与 LLM 上下文。abort 的 run 记它已经花掉的部分（取自最后一次 progress 事件），tool error 的 run 同样计入。research 运行在本扩展手上没有可用量，仍不计。汇总用量（`UsageStats`）无法反推出单条 `Usage`，所以记录来自消息本身，不来自累加器。
+_Avoid_: 成本同步, cost sync, 用量上报
+
 **declared thinking level（声明思考档位）**:
 会话中经 `set-thinking-level` 工具显式声明、供子代理派发使用的档位意图（issue #40 A 轴 flip 引入）。值是会话转录里**最后一个** `set-thinking-level` 调用的**请求值**（非主会话生效值），以转录为唯一事实源：换模型/续会话都不会改变它（粘性），也不写任何持久化——会话作用域，新会话从配置默认开始。它是唯一有第一等「谁声明的」信号的档位——上游会话事件（`thinking_level_change`/`thinking_level_select`）不带来源，换模型重算（US17）与工具调用发出相同事件，故声明不能从会话档位本身读出。位于派发优先级中 per-call override 之下、`roleDefaults` 之上（conversational instruction highest，原 #39 意图）；要改深度就再声明一次（无 unset）。
 _Avoid_: 会话思考档位（那是 inherited 层）, 主会话档位
