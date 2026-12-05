@@ -4,6 +4,25 @@ One section per release, newest first. After an update, pi shows the entries new
 the version you last ran, at your next fresh launch (it reads this file through
 `pi.changelogPath` / `CHANGELOG.md`). v0.1.0, v0.1.1 and v0.3.0 have no notes.
 
+## [0.15.0] - 2026-12-05
+
+### Highlights
+
+Dependencies move to pi 1.8.0, and subagent spend now counts in the parent session: the footer cost, the session stats and the `/session` per-model breakdown are no longer blind to work a blocking subagent billed in its own session. A session that delegates everything used to report near-zero cost. The three breaking changes in pi 1.8.0 — the `getShellConfig()` command transport on Windows, `SessionManager.open()` without a `sessionDir`, and the renamed OpenRouter image API — do not apply here.
+
+### Features
+
+- **Blocking subagent spend counts in the parent session.** Every blocking run — single, chain step or parallel task — reports each assistant message's `provider`, `model` and `usage` through `pi.appendUsage` (`kind: "subagent"`, `note` is the role name). Failed and aborted runs report what they already billed. The entries stay out of the transcript and out of the LLM context, so a run's rendering is unchanged; only the parent's numbers grow. Research runs remain uncounted. On pi older than 1.8.0 the report fails soft: the spend is simply not recorded, and nothing else breaks.
+
+### Docs & Chore
+
+- pi packages synced to 1.8.0 (`pi-ai`, `pi-agent-core`, `pi-coding-agent`, `pi-tui`). Import surface, typecheck and tests unchanged: no subpath or `dist/` imports, no ported retry or overflow tables.
+- ADR 0028 records the accounting seam (per settled run, not per tool call) and why usage parts come from the child's messages rather than the run's aggregate. `GLOSSARY.md` gains `parent session accounting`.
+
+### Full Changelog
+
+https://github.com/hu3rror/pi-matt-subagent/compare/v0.14.5...v0.15.0
+
 ## [0.14.5] - 2026-12-01
 
 ### Highlights
