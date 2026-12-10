@@ -4,6 +4,20 @@ One section per release, newest first. After an update, pi shows the entries new
 the version you last ran, at your next fresh launch (it reads this file through
 `pi.changelogPath` / `CHANGELOG.md`). v0.1.0, v0.1.1 and v0.3.0 have no notes.
 
+## [0.15.1] - 2026-12-10
+
+### Highlights
+
+Dependencies move to pi 1.9.0. No code changes: pi 1.9.0 has no breaking changes, and this extension's import surface, typecheck and tests are unchanged.
+
+### Docs & Chore
+
+- pi packages synced to 1.9.0 (`pi-ai`, `pi-agent-core`, `pi-coding-agent`, `pi-tui`). Import surface, typecheck and tests unchanged: no subpath or `dist/` imports, no ported retry or overflow tables. The capabilities pi 1.9.0 added (`Model.rank` / `Model.label`, `fuzzyFilter` penalties, `getAllTools().outputSchema`) were surveyed and left unadopted — none removes a workaround on the surfaces this extension uses.
+
+### Full Changelog
+
+https://github.com/hu3rror/pi-matt-subagent/compare/v0.15.0...v0.15.1
+
 ## [0.15.0] - 2026-12-05
 
 ### Highlights
