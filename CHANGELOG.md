@@ -4,6 +4,20 @@ One section per release, newest first. After an update, pi shows the entries new
 the version you last ran, at your next fresh launch (it reads this file through
 `pi.changelogPath` / `CHANGELOG.md`). v0.1.0, v0.1.1 and v0.3.0 have no notes.
 
+## [0.15.2] - 2026-12-26
+
+### Highlights
+
+Dependencies move to pi 1.12.0 (from 1.9.0). No code changes: the one breaking change in the range (1.10.0's `reachesTools`) is not used by this extension, and the import surface, typecheck and tests are unchanged against 1.12.0.
+
+### Docs & Chore
+
+- pi packages synced to 1.12.0 (`pi-ai`, `pi-agent-core`, `pi-coding-agent`, `pi-tui`). Import surface verified against 1.12.0: all three top-level specifiers resolve, every named export is present, typecheck passes and all 300 tests are green. No subpath or `dist/` imports. New capabilities in the range were surveyed and left unadopted — `pi.registerPendingNamespace()` (this extension registers its tools at register time, not from a `tool_call` handler), `ToolDefinition.directCallError` (this extension's tools are model-visible, not codemode-hidden), `ModelRuntime.dispose()` (no model runtime factory is kept here), and the 1.11.0 thinking-level fixes (they flow through `clampThinkingLevel`, whose signature is unchanged) — none removes a workaround on the surfaces this extension uses.
+
+### Full Changelog
+
+https://github.com/hu3rror/pi-matt-subagent/compare/v0.15.1...v0.15.2
+
 ## [0.15.1] - 2026-12-10
 
 ### Highlights
